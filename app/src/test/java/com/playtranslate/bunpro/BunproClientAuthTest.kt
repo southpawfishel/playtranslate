@@ -94,6 +94,100 @@ class BunproClientAuthTest {
         assertEquals("GrammarPoint", req.url.queryParameter("reviewable_type"))
     }
 
+    // ── Decks ────────────────────────────────────────────────────────────
+
+    private val deckJson =
+        """{"attributes":{"id":15207,"deck_code":"5tylxy","title":"FF7","vocab_count":1}}"""
+    private val unitJson =
+        """{"attributes":{"id":72298,"deck_id":15207,"unit_title":"Unit 1"}}"""
+
+    private fun bodyOf(req: Request): String =
+        okio.Buffer().also { req.body!!.writeTo(it) }.readUtf8()
+
+    @Test
+    fun `listDecks reads only the user's own decks`() = runBlocking {
+        replyBody = """{"custom_decks":{"data":[$deckJson]},"bookmarked_decks":{"data":[]}}"""
+        val result = BunproClient.listDecks(token)
+        assertEquals(listOf(BunproDeck("5tylxy", "FF7")), (result as BunproResult.Ok).value)
+        assertAuthed(seen.single(), "GET", "decks/my_decks")
+    }
+
+    @Test
+    fun `a decks response without the custom section is a failure, not an empty list`() = runBlocking {
+        replyBody = """{"unexpected":true}"""
+        assertEquals(BunproResult.Failed, BunproClient.listDecks(token))
+    }
+
+    @Test
+    fun `createDeck posts the title with an ascii slug`() = runBlocking {
+        replyCode = 201
+        replyBody = """{"data":$deckJson}"""
+        val result = BunproClient.createDeck(token, "FF7 Remake!", "d")
+        assertEquals("5tylxy", (result as BunproResult.Ok).value.code)
+        assertAuthed(seen.single(), "POST", "decks/create")
+        assertEquals(
+            """{"deck":{"title":"FF7 Remake!","description":"d","slug":"ff7-remake","deck_type":"game"}}""",
+            bodyOf(seen.single()),
+        )
+    }
+
+    @Test
+    fun `a title with nothing a slug can hold still gets one`() {
+        assertEquals("playtranslate-deck", BunproClient.deckSlug("ゲーム"))
+    }
+
+    @Test
+    fun `listUnits asks for the deck with its units`() = runBlocking {
+        replyBody = """{"deck":{"data":$deckJson},"units":{"data":[$unitJson]}}"""
+        val result = BunproClient.listUnits(token, "5tylxy")
+        assertEquals(listOf(72298L), (result as BunproResult.Ok).value)
+        val req = seen.single()
+        assertAuthed(req, "GET", "decks/5tylxy/")
+        assertEquals("units", req.url.queryParameter("include"))
+    }
+
+    @Test
+    fun `createUnit posts the unit title`() = runBlocking {
+        replyCode = 201
+        replyBody = """{"data":$unitJson}"""
+        val result = BunproClient.createUnit(token, "5tylxy", "PlayTranslate")
+        assertEquals(72298L, (result as BunproResult.Ok).value)
+        assertAuthed(seen.single(), "POST", "decks/5tylxy/deck_units")
+        assertEquals("""{"unit_title":"PlayTranslate","unit_label":""}""", bodyOf(seen.single()))
+    }
+
+    @Test
+    fun `addToDeck posts one item into the unit`() = runBlocking {
+        replyCode = 201
+        val result = BunproClient.addToDeck(token, "5tylxy", 72298L, 791L)
+        assertTrue(result is BunproResult.Ok)
+        assertAuthed(seen.single(), "POST", "decks/5tylxy/deck_contents")
+        assertEquals(
+            """{"deck_unit_id":72298,"contentable_type":"Vocab","contentable_id":791}""",
+            bodyOf(seen.single()),
+        )
+    }
+
+    @Test
+    fun `a deck code that is not one never reaches the network`() = runBlocking {
+        for (bad in listOf("", "../user", "a/b", "5tylxy?x=1", "デッキ")) {
+            assertEquals(BunproResult.Failed, BunproClient.listUnits(token, bad))
+            assertEquals(BunproResult.Failed, BunproClient.createUnit(token, bad, "u"))
+            assertEquals(BunproResult.Failed, BunproClient.addToDeck(token, bad, 1L, 2L))
+        }
+        assertTrue(seen.isEmpty())
+    }
+
+    @Test
+    fun `a rejected token reads as rejected on the deck routes`() = runBlocking {
+        replyCode = 401
+        assertEquals(BunproResult.Unauthorized, BunproClient.listDecks(token))
+        assertEquals(BunproResult.Unauthorized, BunproClient.createDeck(token, "t"))
+        assertEquals(BunproResult.Unauthorized, BunproClient.listUnits(token, "5tylxy"))
+        assertEquals(BunproResult.Unauthorized, BunproClient.createUnit(token, "5tylxy", "u"))
+        assertEquals(BunproResult.Unauthorized, BunproClient.addToDeck(token, "5tylxy", 1L, 2L))
+    }
+
     @Test
     fun `the flag appears exactly once`() {
         val url = BunproClient.authedRequest(token, "user").build().url

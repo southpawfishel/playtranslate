@@ -141,6 +141,48 @@ data class BunproAddResponse(
     val data: List<BunproIncluded> = emptyList(),
 )
 
+// ── Decks ───────────────────────────────────────────────────────────────────
+
+/** One of the user's own (custom) decks. [code] is the short id Bunpro uses in
+ *  deck URLs and in every deck route's path. */
+data class BunproDeck(val code: String, val title: String)
+
+/** JSON:API row, `{"attributes": {...}}`, as every deck route wraps its data. */
+@Serializable
+data class BunproRow<T>(val attributes: T)
+
+/** `{"data": [row, …]}` */
+@Serializable
+data class BunproRows<T>(val data: List<BunproRow<T>> = emptyList())
+
+/** `{"data": row}` — what the create routes answer with. */
+@Serializable
+data class BunproOne<T>(val data: BunproRow<T>)
+
+@Serializable
+data class BunproDeckAttributes(
+    @SerialName("deck_code") val deckCode: String,
+    val title: String,
+) {
+    fun toDeck() = BunproDeck(code = deckCode, title = title)
+}
+
+/** `GET /decks/my_decks`. Only `custom_decks` is read: official and bookmarked
+ *  decks come back beside it and cannot be edited. */
+@Serializable
+data class BunproDecksResponse(
+    @SerialName("custom_decks") val customDecks: BunproRows<BunproDeckAttributes>? = null,
+)
+
+@Serializable
+data class BunproUnitAttributes(val id: Long)
+
+/** `GET /decks/{code}/?include=units`. */
+@Serializable
+data class BunproDeckUnitsResponse(
+    val units: BunproRows<BunproUnitAttributes>? = null,
+)
+
 // ── Call outcome ────────────────────────────────────────────────────────────
 
 /**

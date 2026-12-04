@@ -16,6 +16,7 @@ import kotlinx.serialization.json.addJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
 import androidx.annotation.VisibleForTesting
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
@@ -250,6 +251,141 @@ object BunproClient {
                 BunproResult.Failed
             }
         }
+
+    // ── Decks ────────────────────────────────────────────────────────────
+    // Routes and bodies captured from bunpro.jp traffic on 2026-12-01 (first
+    // used by GameSentenceMiner's Bunpro client, which this mirrors).
+    //
+    // A deck is the "study later" half of adding a word: its items wait in
+    // the deck's Learn queue and do NOT enter the review queue, which is what
+    // [addToReviews] is for.
+
+    /** The user's own (custom) decks. */
+    suspend fun listDecks(token: String): BunproResult<List<BunproDeck>> =
+        send("listDecks", token, "GET", "decks/my_decks") { body ->
+            PtJson.lenient.decodeFromString<BunproDecksResponse>(body)
+                .customDecks?.data?.map { it.attributes.toDeck() }
+        }
+
+    /** Creates a custom deck called [title] and returns it. */
+    suspend fun createDeck(
+        token: String,
+        title: String,
+        description: String = "",
+    ): BunproResult<BunproDeck> =
+        send("createDeck", token, "POST", "decks/create", createDeckBody(title, description)) { body ->
+            PtJson.lenient.decodeFromString<BunproOne<BunproDeckAttributes>>(body)
+                .data.attributes.toDeck()
+        }
+
+    /** Ids of [deckCode]'s units, in order. A deck's contents live in units,
+     *  and a new deck has none. */
+    suspend fun listUnits(token: String, deckCode: String): BunproResult<List<Long>> {
+        if (!isDeckCode(deckCode)) return BunproResult.Failed
+        return send("listUnits", token, "GET", "decks/$deckCode/?include=units") { body ->
+            PtJson.lenient.decodeFromString<BunproDeckUnitsResponse>(body)
+                .units?.data?.map { it.attributes.id }
+        }
+    }
+
+    /** Adds a unit called [title] to [deckCode] and returns its id. */
+    suspend fun createUnit(token: String, deckCode: String, title: String): BunproResult<Long> {
+        if (!isDeckCode(deckCode)) return BunproResult.Failed
+        val body = buildJsonObject {
+            put("unit_title", title)
+            put("unit_label", "")
+        }.toString()
+        return send("createUnit", token, "POST", "decks/$deckCode/deck_units", body) {
+            PtJson.lenient.decodeFromString<BunproOne<BunproUnitAttributes>>(it).data.attributes.id
+        }
+    }
+
+    /**
+     * Puts one item into unit [unitId] of [deckCode] — one item per request,
+     * the server's shape. Only [TYPE_VOCAB] has been seen on the wire.
+     */
+    suspend fun addToDeck(
+        token: String,
+        deckCode: String,
+        unitId: Long,
+        id: Long,
+        type: String = TYPE_VOCAB,
+    ): BunproResult<Unit> {
+        if (!isDeckCode(deckCode)) return BunproResult.Failed
+        return send(
+            "addToDeck", token, "POST", "decks/$deckCode/deck_contents",
+            addToDeckBody(unitId, id, type),
+        ) { }
+    }
+
+    /** A deck code goes into the request path, so only the shape Bunpro
+     *  issues (short, alphanumeric) is ever sent. */
+    internal fun isDeckCode(code: String): Boolean =
+        code.length in 1..32 && code.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' }
+
+    /** Bunpro's vanity URL for a deck allows only a-z, 0-9 and hyphens. */
+    internal fun deckSlug(title: String): String =
+        title.lowercase()
+            .map { if (it in 'a'..'z' || it in '0'..'9') it else ' ' }
+            .joinToString("")
+            .split(' ')
+            .filter { it.isNotEmpty() }
+            .joinToString("-")
+            .ifEmpty { "playtranslate-deck" }
+
+    internal fun createDeckBody(title: String, description: String): String = buildJsonObject {
+        putJsonObject("deck") {
+            put("title", title)
+            put("description", description)
+            put("slug", deckSlug(title))
+            put("deck_type", "game")
+        }
+    }.toString()
+
+    internal fun addToDeckBody(unitId: Long, id: Long, type: String = TYPE_VOCAB): String =
+        buildJsonObject {
+            put("deck_unit_id", unitId)
+            put("contentable_type", type)
+            put("contentable_id", id)
+        }.toString()
+
+    /**
+     * One authed call, with the outcome mapping every route here shares:
+     * 401/403 is the rejected token, any other failure (HTTP status, network,
+     * a body [parse] can't read or returns null for) is [BunproResult.Failed].
+     */
+    private suspend fun <T : Any> send(
+        what: String,
+        token: String,
+        method: String,
+        path: String,
+        body: String? = null,
+        parse: (String) -> T?,
+    ): BunproResult<T> = withContext(Dispatchers.IO) {
+        if (token.isBlank()) return@withContext BunproResult.Failed
+        val req = authedRequest(token, path)
+            .method(method, body?.toRequestBody(JSON))
+            .build()
+        try {
+            client.newCall(req).execute().use { resp ->
+                when {
+                    resp.code == 401 || resp.code == 403 -> {
+                        Log.d(TAG, "$what: token rejected (${resp.code})")
+                        BunproResult.Unauthorized
+                    }
+                    !resp.isSuccessful -> {
+                        Log.d(TAG, "$what: HTTP ${resp.code}")
+                        BunproResult.Failed
+                    }
+                    else -> parse(resp.body.string())?.let { BunproResult.Ok(it) }
+                        ?: BunproResult.Failed
+                }
+            }
+        } catch (e: Exception) {
+            Log.d(TAG, "$what failed: ${e.message}")
+            BunproResult.Failed
+        }
+    }
 
     /**
      * Encoded add-to-reviews body. Built as raw JSON rather than a

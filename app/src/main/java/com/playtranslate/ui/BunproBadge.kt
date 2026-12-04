@@ -90,12 +90,13 @@ object BunproBadge {
 
     /**
      * Whether tapping the pill does anything: inspect the near misses, or add
-     * an unstudied word to reviews. A word already in the queue has no action
-     * (removal is deliberately not offered), and Absent has nothing to act on.
+     * a word Bunpro has — to reviews while it is not in them, and to a deck
+     * either way (removal is deliberately not offered). Absent has nothing to
+     * act on.
      */
     fun isActionable(outcome: BunproLookup.Outcome): Boolean = when (outcome) {
         is BunproLookup.Outcome.Inconclusive -> outcome.candidates.isNotEmpty()
-        is BunproLookup.Outcome.Found -> !outcome.status.srs.studied
+        is BunproLookup.Outcome.Found -> true
         else -> false
     }
 
@@ -121,9 +122,9 @@ object BunproBadge {
         textSizeSp: Float,
         horizontalPadPx: Int,
         verticalPadPx: Int,
-        /** Supplied only for [BunproLookup.Outcome.Inconclusive] — makes the
-         *  pill tappable so the near misses can be inspected. Every other
-         *  state stays passive, like [AnkiDeckBadge]'s pill. */
+        /** Makes the pill tappable where [isActionable] says a tap has
+         *  something to do; otherwise it stays passive, like
+         *  [AnkiDeckBadge]'s pill. */
         onClick: (() -> Unit)? = null,
     ): TextView? {
         val text = label(ctx, outcome) ?: return null

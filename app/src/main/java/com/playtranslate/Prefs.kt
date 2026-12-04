@@ -1270,6 +1270,26 @@ class Prefs internal constructor(
         get() = sp.getBoolean(KEY_BUNPRO_TOKEN_REJECTED, false)
         set(v) = sp.edit { putBoolean(KEY_BUNPRO_TOKEN_REJECTED, v) }
 
+    /** Code and title of the Bunpro deck last added to, offered as a
+     *  one-tap choice the next time. Blank until a deck has been used. */
+    var bunproLastDeckCode: String
+        get() = sp.getString(KEY_BUNPRO_LAST_DECK_CODE, "") ?: ""
+        set(v) = sp.edit { putString(KEY_BUNPRO_LAST_DECK_CODE, v) }
+
+    var bunproLastDeckTitle: String
+        get() = sp.getString(KEY_BUNPRO_LAST_DECK_TITLE, "") ?: ""
+        set(v) = sp.edit { putString(KEY_BUNPRO_LAST_DECK_TITLE, v) }
+
+    /**
+     * What this app has put into Bunpro decks, one key per item (see
+     * [com.playtranslate.bunpro.BunproDecks.contentKey]). Kept so a word is
+     * never added to the same deck twice. It records this app's own adds
+     * only: an item put in a deck on bunpro.jp is not known here.
+     */
+    var bunproDeckContents: Set<String>
+        get() = sp.getStringSet(KEY_BUNPRO_DECK_CONTENTS, null)?.toSet() ?: emptySet()
+        set(v) = sp.edit { putStringSet(KEY_BUNPRO_DECK_CONTENTS, v) }
+
     var showTransliteration: Boolean
         get() = sp.getBoolean(KEY_SHOW_TRANSLITERATION, false)
         set(v) = sp.edit { putBoolean(KEY_SHOW_TRANSLITERATION, v) }
@@ -2428,6 +2448,9 @@ class Prefs internal constructor(
         const val KEY_BUNPRO_TOKEN                  = "bunpro_token"
         const val KEY_BUNPRO_ENABLED                = "bunpro_enabled"
         const val KEY_BUNPRO_TOKEN_REJECTED         = "bunpro_token_rejected"
+        private const val KEY_BUNPRO_LAST_DECK_CODE  = "bunpro_last_deck_code"
+        private const val KEY_BUNPRO_LAST_DECK_TITLE = "bunpro_last_deck_title"
+        private const val KEY_BUNPRO_DECK_CONTENTS   = "bunpro_deck_contents"
         const val KEY_LLM_SYSTEM_PROMPT             = "llm_system_prompt"
         const val KEY_LLM_TRANSLATION_PROMPT        = "llm_translation_prompt"
         const val KEY_LLM_BATCH_PROMPT              = "llm_batch_prompt"

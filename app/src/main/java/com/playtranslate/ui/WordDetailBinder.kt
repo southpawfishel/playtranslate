@@ -2083,9 +2083,10 @@ class WordDetailBinder(
     }
 
     /**
-     * Pill tap: inspect the near misses, or confirm-then-add an unstudied word.
-     * The add is the app's only write to Bunpro, so it is always behind an
-     * explicit confirmation — never a single accidental tap on a badge.
+     * Pill tap: inspect the near misses, or ask where a word Bunpro has
+     * should be added — its review queue or a deck. An add writes to the
+     * user's Bunpro account, so it is always a button in an alert, never a
+     * single accidental tap on a badge.
      * Alerts go through [Ui.present] so the workspace page shows them in its
      * own window.
      */
@@ -2109,8 +2110,7 @@ class WordDetailBinder(
                 )
             }
             is BunproLookup.Outcome.Found -> {
-                if (outcome.status.srs.studied) return
-                BunproAddAction.confirmAddWord(
+                BunproAddAction.addWord(
                     ctx = ctx,
                     scope = scope,
                     word = word,

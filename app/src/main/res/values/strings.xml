@@ -2021,16 +2021,38 @@
     <!-- %1$s is the word the user looked up. -->
     <string name="word_bunpro_maybe_dialog_intro">No exact match for <xliff:g id="word" example="ということ">%1$s</xliff:g>, but Bunpro returned:</string>
     <string name="word_bunpro_maybe_dialog_close">Close</string>
-    <!-- Confirm dialog before the one write this app makes. -->
+    <!-- Confirm dialog before a grammar point is added to reviews. -->
     <string name="word_bunpro_add_title">Add to Bunpro reviews?</string>
-    <!-- %1$s is the word being added. -->
-    <string name="word_bunpro_add_message"><xliff:g id="word" example="肺">%1$s</xliff:g> will be added to your Bunpro review queue and will start appearing in your reviews.</string>
     <!-- %1$s is the grammar point being added. -->
     <string name="word_bunpro_add_grammar_message">The grammar point <xliff:g id="point" example="ていた">%1$s</xliff:g> will be added to your Bunpro review queue and will start appearing in your reviews.</string>
     <string name="word_bunpro_add_confirm">Add</string>
     <string name="word_bunpro_add_cancel">Cancel</string>
     <string name="word_bunpro_add_done">Added to your Bunpro reviews</string>
     <string name="word_bunpro_add_failed">Couldn\'t add to Bunpro — check your API token</string>
+    <!-- Alert shown when a word's Bunpro pill is tapped: where to add it. -->
+    <string name="word_bunpro_choose_title">Add to Bunpro</string>
+    <!-- %1$s is the word being added. -->
+    <string name="word_bunpro_choose_message">Add <xliff:g id="word" example="肺">%1$s</xliff:g> to your reviews to start studying it now, or to a deck to learn it later.</string>
+    <!-- Same alert for a word already in the user's reviews. %1$s is the word. -->
+    <string name="word_bunpro_choose_message_studied"><xliff:g id="word" example="肺">%1$s</xliff:g> is already in your reviews. You can also add it to a deck.</string>
+    <string name="word_bunpro_choose_reviews">Add to reviews</string>
+    <!-- Button adding to the deck used last time. %1$s is the deck's title. -->
+    <string name="word_bunpro_choose_deck_fmt">Add to deck: <xliff:g id="deck" example="Final Fantasy VII">%1$s</xliff:g></string>
+    <string name="word_bunpro_choose_pick_deck">Add to a deck…</string>
+    <string name="word_bunpro_choose_other_deck">Another deck…</string>
+    <!-- Deck picker. -->
+    <string name="word_bunpro_deck_pick_title">Add to a Bunpro deck</string>
+    <string name="word_bunpro_deck_pick_message">Words in a deck wait there until you choose to learn them. They are not added to your reviews.</string>
+    <string name="word_bunpro_deck_pick_empty">You have no decks of your own on Bunpro yet.</string>
+    <!-- A deck the word was already added to. %1$s is the deck's title. -->
+    <string name="word_bunpro_deck_in_fmt"><xliff:g id="deck" example="Final Fantasy VII">%1$s</xliff:g> ✓</string>
+    <!-- Button creating a new deck. %1$s is the new deck's title. -->
+    <string name="word_bunpro_deck_create_fmt">New deck “<xliff:g id="deck" example="PlayTranslate">%1$s</xliff:g>”</string>
+    <string name="word_bunpro_deck_added_fmt">Added to <xliff:g id="deck" example="Final Fantasy VII">%1$s</xliff:g></string>
+    <string name="word_bunpro_deck_already_fmt">Already in <xliff:g id="deck" example="Final Fantasy VII">%1$s</xliff:g></string>
+    <string name="word_bunpro_deck_add_failed">Couldn\'t add to the deck — check your connection and API token</string>
+    <string name="word_bunpro_decks_failed">Couldn\'t load your Bunpro decks — check your connection and API token</string>
+    <string name="word_bunpro_deck_create_failed">Couldn\'t create the deck</string>
     <!-- Accessibility label; %1$s is the visible badge text. -->
     <string name="word_bunpro_badge_cd">In your Bunpro reviews: <xliff:g id="badge" example="Bunpro · Streak 5">%1$s</xliff:g></string>
     <!-- Accessibility label for the non-studied badge states. -->

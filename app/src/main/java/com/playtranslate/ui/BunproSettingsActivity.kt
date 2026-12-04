@@ -22,6 +22,7 @@ import com.playtranslate.bunpro.BunproClient
 import com.playtranslate.bunpro.BunproGrammarLookup
 import com.playtranslate.bunpro.BunproGrammarScraper
 import com.playtranslate.bunpro.BunproGrammarStore
+import com.playtranslate.bunpro.BunproDecks
 import com.playtranslate.bunpro.BunproLookup
 import com.playtranslate.bunpro.BunproSelfCheck
 import com.playtranslate.translation.KeyStatus
@@ -318,6 +319,7 @@ class BunproSettingsActivity : SettingsSubPageActivity() {
             prefs.bunproTokenRejected = false
             // Cached answers belong to the credential that fetched them.
             BunproLookup.clear()
+            BunproDecks.forget(prefs)
             finish()
             return
         }
@@ -341,6 +343,8 @@ class BunproSettingsActivity : SettingsSubPageActivity() {
                     showInvalidTokenAlert()
                 }
                 else -> {
+                    // The remembered deck belongs to the account it came from.
+                    if (token != prefs.bunproToken) BunproDecks.forget(prefs)
                     prefs.bunproToken = token
                     prefs.bunproEnabled = switchEnabled.isChecked
                     BunproLookup.clear()
