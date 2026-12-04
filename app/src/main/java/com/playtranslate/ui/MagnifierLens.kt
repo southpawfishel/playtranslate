@@ -1611,11 +1611,20 @@ class MagnifierLens(
          *  and the grow animation are untouched. Its jobs run on
          *  [docScope], cancelled with the window ([releaseDefinitions]). */
         private val docScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+        /** Set by [releaseDefinitions], the window's teardown: what the
+         *  list's host reports as no longer alive. */
+        private var definitionsReleased = false
         private val emptyText = ctx.getString(R.string.word_detail_no_definitions)
         private val list = WordRowList<LensItem>(
             ctx, documentSlot, docScope,
             host = object : WordRowList.Host<LensItem> {
-                override val isAlive: Boolean get() = isAttachedToWindow
+                // Until the window is torn down, NOT "while attached": a
+                // lens opened and bound in one step (the tap on a word)
+                // is not attached yet when an answer the list asked for
+                // comes straight back (a Bunpro standing already cached),
+                // and reading that as "gone" dropped the pill for good.
+                override val isAlive: Boolean get() = !definitionsReleased
                 override val deckBadges: Boolean get() = this@LensView.deckBadges
                 override fun trailing(row: LensItem): DefRow.Trailing? =
                     if (row.section.anki) DefRow.Trailing.ANKI else null
@@ -1733,6 +1742,7 @@ class MagnifierLens(
          *  shell go. A dropped but undestroyed WebView holds renderer
          *  resources and its context graph until GC. Idempotent. */
         fun releaseDefinitions() {
+            definitionsReleased = true
             list.release()
             docScope.coroutineContext.cancelChildren()
             bind = null

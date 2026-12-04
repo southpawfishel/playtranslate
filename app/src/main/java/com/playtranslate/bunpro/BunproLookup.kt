@@ -131,8 +131,17 @@ object BunproLookup {
      */
     fun isEnabled(prefs: Prefs): Boolean =
         prefs.bunproEnabled &&
-            prefs.bunproToken.isNotBlank() &&
+            token(prefs).isNotBlank() &&
             prefs.sourceLangId == SourceLangId.JA
+
+    /** Stands in for the stored token under a JVM test: production [Prefs]
+     *  encrypts it with the AndroidKeyStore, which no JVM test has, so a
+     *  test of a real surface could never switch the feature on. Null in
+     *  production. */
+    @VisibleForTesting
+    internal var tokenForTest: String? = null
+
+    private fun token(prefs: Prefs): String = tokenForTest ?: prefs.bunproToken
 
     /**
      * Bunpro's standing for [word]. Safe to call from any dispatcher —
@@ -150,7 +159,7 @@ object BunproLookup {
 
         cached(word)?.let { return it.outcome }
 
-        return when (val result = BunproClient.searchVocab(prefs.bunproToken, word)) {
+        return when (val result = BunproClient.searchVocab(token(prefs), word)) {
             is BunproResult.Ok -> {
                 val outcome = resolve(result.value, word)
                 store(word, outcome)         // caches absence too — a real answer
