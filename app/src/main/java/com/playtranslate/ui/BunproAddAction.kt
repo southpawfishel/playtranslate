@@ -8,6 +8,7 @@ import com.playtranslate.bunpro.BunproDeck
 import com.playtranslate.bunpro.BunproDecks
 import com.playtranslate.bunpro.BunproGrammarLookup
 import com.playtranslate.bunpro.BunproLookup
+import com.playtranslate.overlayThemedContext
 import com.playtranslate.themeColor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -100,6 +101,46 @@ object BunproAddAction {
                     accent,
                 ) { pickDeck(ctx, scope, status.vocabId, present, onResult) }
                 .addCancelButton(ctx.getString(R.string.word_bunpro_add_cancel)) { onResult(false) }
+        }
+    }
+
+    /**
+     * A tap on a word's Bunpro pill on a surface that raises its alerts on
+     * [target] (the word popup: over a game, in an activity): the near
+     * misses for a word Bunpro could not place, the add for one it has, and
+     * nothing for any other standing, as the full page's pill does
+     * ([BunproBadge.isActionable]).
+     *
+     * [scope] has to outlive the surface the pill was on: the popup is
+     * gone by the time its alert shows.
+     */
+    internal fun pillTapped(
+        target: TtsAlertTarget,
+        scope: CoroutineScope,
+        word: String,
+        outcome: BunproLookup.Outcome,
+    ) {
+        // Themed as the alert themes its own: an over-game context's theme
+        // is the platform's and has none of the app's colours.
+        val ctx = overlayThemedContext(target.context)
+        when (outcome) {
+            is BunproLookup.Outcome.Inconclusive -> {
+                val lines = BunproBadge.candidateLines(ctx, outcome)
+                if (lines.isEmpty()) return
+                showAlertOn(target) {
+                    setTitle(ctx.getString(R.string.word_bunpro_maybe_dialog_title))
+                        .setMessage(
+                            ctx.getString(R.string.word_bunpro_maybe_dialog_intro, word) +
+                                "\n\n" + lines.joinToString("\n")
+                        )
+                        .addCancelButton(ctx.getString(R.string.word_bunpro_maybe_dialog_close))
+                }
+            }
+            is BunproLookup.Outcome.Found -> addWord(
+                ctx, scope, word, outcome.status,
+                present = { fill -> showAlertOn(target) { fill(this) } },
+            )
+            else -> Unit
         }
     }
 

@@ -437,7 +437,7 @@ internal object DefRowHtml {
         val localize: (List<String>) -> String = { ctx.localizePos(it) }
         val none = WordDefinitionData(word = "", reading = null, senses = emptyList(), freqScore = 0, isCommon = false)
         val sb = StringBuilder()
-        val chips = styledMetaChips(ctx, d)
+        val chips = styledMetaChips(ctx, d, row.bunproTaps)
         if (chips.isNotEmpty() || !row.label.isNullOrBlank()) {
             sb.append(DefinitionsDocument.contentHtml(none, emptyMap(), localize, metaChips = chips, label = row.label))
         }

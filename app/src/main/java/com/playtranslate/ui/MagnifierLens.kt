@@ -46,6 +46,7 @@ import androidx.annotation.VisibleForTesting
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.graphics.drawable.DrawableCompat
 import com.playtranslate.bunpro.BunproHtml
+import com.playtranslate.bunpro.BunproLookup
 import com.playtranslate.bunpro.GrammarMatch
 import com.playtranslate.ask.Explanation
 import com.playtranslate.ask.WordInSentence
@@ -375,6 +376,13 @@ class MagnifierLens(
      *  belongs to the window beneath it (an activity's, the workspace's) the
      *  lens would stand over the alert and take the first tap meant for it. */
     var onExplainNeedsModel: (() -> Unit)? = null
+
+    /** A row's Bunpro pill was tapped while it showed this standing for
+     *  this word: the owner offers the add, or the near misses, on its
+     *  surface ([BunproAddAction.pillTapped]). The lens has dismissed
+     *  itself first, as for [onExplainNeedsModel] and for the same reason.
+     *  While no owner has set it the pill is a label, as it was. */
+    var onBunproPill: ((word: String, outcome: BunproLookup.Outcome) -> Unit)? = null
 
     /** The answer standing in a row now ([WordRowList.explanationOf]): null
      *  for the tapped unit's row, else the secondary's index, as the
@@ -1068,6 +1076,12 @@ class MagnifierLens(
                 dismiss()
                 raise?.invoke()
             },
+            bunproPillTaps = { onBunproPill != null },
+            onBunproPill = { word, outcome ->
+                val raise = onBunproPill
+                dismiss()
+                raise?.invoke(word, outcome)
+            },
             deckBadges = deckBadges,
             onBodyHeightChanged = { fitHeightToContent() },
         )
@@ -1288,6 +1302,10 @@ class MagnifierLens(
         /** An explain button tapped with nothing that could answer
          *  ([MagnifierLens.onExplainNeedsModel]). */
         private val onExplainNeedsModel: () -> Unit,
+        /** Whether a Bunpro pill is a button, and its tap
+         *  ([MagnifierLens.onBunproPill]). */
+        private val bunproPillTaps: () -> Boolean,
+        private val onBunproPill: (word: String, outcome: BunproLookup.Outcome) -> Unit,
         private val deckBadges: Boolean,
         /** The body the card should fit changed height (the definitions
          *  page reported a layout). The owner re-runs its card-height fit,
@@ -1641,6 +1659,10 @@ class MagnifierLens(
 
                 override fun explainSubject(row: LensItem): WordInSentence? = row.section.explain
                 override fun onExplainNeedsModel() = this@LensView.onExplainNeedsModel()
+
+                override val bunproPillTaps: Boolean get() = this@LensView.bunproPillTaps()
+                override fun onBunproPill(row: LensItem, word: String, outcome: BunproLookup.Outcome) =
+                    this@LensView.onBunproPill(word, outcome)
             },
             describe = { WordRowList.Entry(it.section.data, it.section.opens, it.section.label, emptyText) },
             theme = {

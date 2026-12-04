@@ -302,6 +302,11 @@ class DragLookupController(
         // stands behind this lens, so the alert is raised here, where the
         // lens's other alerts show; the lens has dismissed itself first.
         magnifier.onExplainNeedsModel = { showAskNeedsLlm(alertTarget) }
+        // A row's Bunpro pill: the add, raised where the lens's other
+        // alerts show.
+        magnifier.onBunproPill = { word, outcome ->
+            BunproAddAction.pillTapped(alertTarget, scope, word, outcome)
+        }
     }
 
     /** True when the lens is in sticky-definitions mode (drag has ended,

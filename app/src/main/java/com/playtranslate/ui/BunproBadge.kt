@@ -177,16 +177,24 @@ object BunproBadge {
      * vanished while every other chip survived. Null for
      * [BunproLookup.Outcome.Unavailable], exactly as [buildPill] returns
      * null, so "nothing to say" stays one decision.
+     *
+     * [tappable] makes the chip a button ([DefAction.BUNPRO]) where a tap
+     * has something to do ([isActionable]), as [buildPill]'s `onClick` does
+     * for the native pill. Without it the chip was a label on every list,
+     * and a tap on it was the row's own: the pill could only be used on the
+     * word's full page.
      */
     internal fun metaChip(
         ctx: Context,
         outcome: BunproLookup.Outcome,
+        tappable: Boolean = false,
     ): DefinitionsDocument.MetaChip? {
         val text = label(ctx, outcome) ?: return null
         return DefinitionsDocument.MetaChip(
             text,
             icon = if (isStudied(outcome)) DefinitionsDocument.MetaChip.Icon.STAR_FILLED
             else DefinitionsDocument.MetaChip.Icon.STAR_OUTLINE,
+            act = DefAction.BUNPRO.takeIf { tappable && isActionable(outcome) },
         )
     }
 

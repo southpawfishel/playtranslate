@@ -63,6 +63,10 @@ internal sealed class DefRow {
          *  head ([DefAction.EXPLAIN]); null for a row with none (a word
          *  with no sentence behind it). */
         val explain: Explain? = null,
+        /** Whether the row's Bunpro pill is a button ([DefAction.BUNPRO])
+         *  and not a label: where the list's surface can show the alert a
+         *  tap on it raises ([WordRowList.Host.bunproPillTaps]). */
+        val bunproTaps: Boolean = false,
     ) : DefRow()
 
     /**
@@ -249,6 +253,11 @@ internal object DefAction {
     /** The ✕ of an explain answer, and its Try again. */
     const val EXPLAIN_CLOSE = "explain:close"
     const val EXPLAIN_RETRY = "explain:retry"
+
+    /** A word row's Bunpro pill, where it is a button
+     *  ([DefRow.Word.bunproTaps]): add the word, or look at its near
+     *  misses. */
+    const val BUNPRO = "bunpro"
 
     /**
      * Where a controller's cursor goes when the element it is on is gone

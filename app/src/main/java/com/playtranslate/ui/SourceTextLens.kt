@@ -195,6 +195,9 @@ class SourceTextLens(
         }
         lens.onLoadMoreTap = { loadMore(lens) }
         lens.onExplainNeedsModel = onAskNeedsLlm
+        lens.onBunproPill = { word, outcome ->
+            BunproAddAction.pillTapped(ttsAlertTarget, scope, word, outcome)
+        }
         this.lens = lens
         // Each row speaks its own unit, read from the body state at tap
         // time so a [loadMore]'s sections are covered.

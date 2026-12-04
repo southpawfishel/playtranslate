@@ -163,6 +163,74 @@ class LensBunproPillTest {
         wordRows().forEach(::assertPill)
     }
 
+    // ── The pill is a button ─────────────────────────────────────────────
+
+    private fun html(row: DefRow.Word) = DefRowHtml.html(controller.get(), row, "k0", emptyMap(), "ja")
+
+    /**
+     * The pill in the popup was a label: a tap on it did nothing, and the
+     * word could only be added from its full page. With an owner listening
+     * (every owner of a lens is, below) the pill is a button of its row,
+     * and its tap reaches the owner with the word and the standing shown,
+     * the lens out of the alert's way first.
+     */
+    @Test fun `a tap on the popup's pill offers the add`() {
+        val tapped = mutableListOf<Pair<String, BunproLookup.Outcome>>()
+        lens.onBunproPill = { word, outcome -> tapped += word to outcome }
+        lens.setDefinitions(section("食べる", "たべる"))
+        await { wordRows().firstOrNull()?.data?.bunpro is BunproLookup.Outcome.Found }
+        val row = wordRows().single()
+
+        val button = "data-act=\"${DefAction.BUNPRO}\""
+        assertTrue("the pill is not a button in the row's markup: ${html(row)}", html(row).contains(button))
+        // The pill's own element carries the action, not something around it.
+        val chip = Regex("<span[^>]*$button[^>]*>.*?</span>").find(html(row))?.value.orEmpty()
+        assertTrue("the button is not the pill: $chip", chip.contains(BunproBadge.label(controller.get(), row.data.bunpro)!!))
+
+        lens.tapRowForTest(row.id, DefAction.BUNPRO)
+        assertEquals(listOf("食べる" to row.data.bunpro), tapped)
+        assertTrue("the lens stands over the alert its pill raised", lens.shownRowsForTest().isEmpty())
+    }
+
+    @Test fun `with no owner listening the pill stays a label`() {
+        lens.setDefinitions(section("食べる", "たべる"))
+        await { wordRows().firstOrNull()?.data?.bunpro is BunproLookup.Outcome.Found }
+        assertPill(wordRows().single())
+        assertTrue(!html(wordRows().single()).contains("data-act=\"${DefAction.BUNPRO}\""))
+    }
+
+    @Test fun `a pill with nothing to act on is a label`() {
+        val absent = BunproBadge.metaChip(controller.get(), BunproLookup.Outcome.Absent, tappable = true)!!
+        assertEquals(null, absent.act)
+        val found = wordRowsAfterLookup().data.bunpro
+        assertEquals(DefAction.BUNPRO, BunproBadge.metaChip(controller.get(), found, tappable = true)!!.act)
+        assertEquals(null, BunproBadge.metaChip(controller.get(), found)!!.act)
+    }
+
+    private fun wordRowsAfterLookup(): DefRow.Word {
+        lens.setDefinitions(section("食べる", "たべる"))
+        await { wordRows().firstOrNull()?.data?.bunpro is BunproLookup.Outcome.Found }
+        return wordRows().single()
+    }
+
+    /** A lens whose owner does not listen draws a label again, silently:
+     *  every owner that wires a lens's alerts wires this one. */
+    @Test fun `every owner of a lens answers its pill`() {
+        val root = listOf(
+            java.io.File("src/main/java/com/playtranslate/ui"),
+            java.io.File("app/src/main/java/com/playtranslate/ui"),
+        ).firstOrNull { it.isDirectory } ?: error("source root not found")
+        val owners = root.listFiles()!!.filter { it.extension == "kt" && it.name != "MagnifierLens.kt" }
+            .filter { it.readText().contains(".onExplainNeedsModel = ") }
+        assertTrue("no lens owner found", owners.isNotEmpty())
+        owners.forEach {
+            assertTrue(
+                "${it.name} wires a lens's alerts but not its Bunpro pill",
+                it.readText().contains(".onBunproPill = "),
+            )
+        }
+    }
+
     private companion object {
         const val SEARCH = """{"vocabs":{"data":[{"id":"7","type":"vocab","attributes":
             {"id":7,"title":"食べる","slug":"食べる","kana":"たべる","meaning":"to eat"}}],"included":[]}}"""

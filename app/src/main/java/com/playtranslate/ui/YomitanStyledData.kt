@@ -78,6 +78,9 @@ internal fun importedGroupsFromSenses(
 internal fun styledMetaChips(
     ctx: Context,
     data: WordDefinitionData,
+    /** Whether the Bunpro pill is a button of its row
+     *  ([DefRow.Word.bunproTaps]). */
+    bunproTaps: Boolean = false,
 ): List<DefinitionsDocument.MetaChip> = buildList {
     if (data.isCommon) {
         add(
@@ -115,7 +118,7 @@ internal fun styledMetaChips(
     // Likewise from its owner. Omitting this is what made the Bunpro pill
     // disappear from every word a Yomitan dictionary styled, while the same
     // word kept its pill in the flat word list — see [BunproBadge.metaChip].
-    BunproBadge.metaChip(ctx, data.bunpro)?.let { add(it) }
+    BunproBadge.metaChip(ctx, data.bunpro, bunproTaps)?.let { add(it) }
 }
 
 /**

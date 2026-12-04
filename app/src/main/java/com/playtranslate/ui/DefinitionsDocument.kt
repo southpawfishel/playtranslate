@@ -276,6 +276,8 @@ internal object DefinitionsDocument {
   border-radius: 1em;
 }
 .meta-chip.stars { background: none; padding-left: 0; padding-right: 0; }
+/* A chip that is a button of its row (the Bunpro pill, where it adds). */
+.meta-chip[data-act]:active, .meta-chip.cur { opacity: .55; }
 /* Icon-bearing chips only: a text-only chip stays a plain inline box so a
    long frequency source name can still wrap inside it. */
 .meta-chip.with-icon { display: inline-flex; align-items: center; }
@@ -1287,6 +1289,10 @@ button.act:active, .act.cur { background: var(--pt-press); }
          *  markup: the page's icons stay this document's to author, so a
          *  chip builder can't inject into it. */
         val icon: Icon = Icon.NONE,
+        /** What a tap on the chip reports (a [DefAction]), which makes it a
+         *  button of its row; null, as every chip but an actionable Bunpro
+         *  pill is, for a label whose tap is the row's own. */
+        val act: String? = null,
     ) {
         enum class Kind { NEUTRAL, COMMON, STARS }
 
@@ -1409,7 +1415,8 @@ button.act:active, .act.cur { background: var(--pt-press); }
                     " style=\"background:${cssHex(it.fill)};color:${cssHex(it.text)}\""
                 }.orEmpty()
                 val withIcon = if (chip.icon == MetaChip.Icon.NONE) "" else " with-icon"
-                sb.append("<span class=\"$cls$withIcon\"$tint>")
+                val act = chip.act?.let { " role=\"button\" data-act=\"${htmlEscape(it)}\"" }.orEmpty()
+                sb.append("<span class=\"$cls$withIcon\"$tint$act>")
                     .append(iconSvg(chip.icon))
                     .append(htmlEscape(chip.text)).append("</span>")
             }

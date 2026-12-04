@@ -86,6 +86,16 @@ internal class WordRowList<T>(
          *  standing is shown ([BunproPills]). */
         val bunproBadges: Boolean get() = true
 
+        /** Whether a row's Bunpro pill is a button ([onBunproPill]). Off
+         *  unless the list's surface says it can show the alert the tap
+         *  raises; the pill is then a label, and a tap on it the row's. */
+        val bunproPillTaps: Boolean get() = false
+
+        /** [row]'s Bunpro pill was tapped while it showed [outcome] for
+         *  [word]: offer the add, or the near misses
+         *  ([BunproAddAction.pillTapped]). */
+        fun onBunproPill(row: T, word: String, outcome: BunproLookup.Outcome) {}
+
         /** [row]'s second button as it should draw now; null for none. */
         fun trailing(row: T): DefRow.Trailing?
 
@@ -317,6 +327,7 @@ internal class WordRowList<T>(
                 label = entry.label,
                 emptyText = entry.emptyText,
                 explain = host.explainSubject(row)?.let { explainOf(ids[i]) },
+                bunproTaps = host.bunproPillTaps,
             )
         }
         document.setRows(
@@ -359,6 +370,9 @@ internal class WordRowList<T>(
                 publish()
             }
             DefAction.EXPLAIN_RETRY -> explanations.retry(row.id)
+            DefAction.BUNPRO -> (row as? DefRow.Word)?.data?.let {
+                host.onBunproPill(state, it.word, it.bunpro)
+            }
             else -> {
                 val reference = DefAction.referenceOf(action)
                 if (reference != null) {
