@@ -183,6 +183,13 @@ data class BunproDeckUnitsResponse(
     val units: BunproRows<BunproUnitAttributes>? = null,
 )
 
+/** A refused call's body: `{"errors":[{"code":…,"detail":…}]}`. */
+@Serializable
+data class BunproErrors(val errors: List<BunproError> = emptyList())
+
+@Serializable
+data class BunproError(val code: String? = null, val detail: String? = null)
+
 // ── Call outcome ────────────────────────────────────────────────────────────
 
 /**

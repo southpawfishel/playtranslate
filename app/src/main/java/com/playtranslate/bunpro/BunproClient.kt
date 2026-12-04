@@ -313,6 +313,11 @@ object BunproClient {
     /**
      * Puts one item into unit [unitId] of [deckCode] — one item per request,
      * the server's shape. Only [TYPE_VOCAB] has been seen on the wire.
+     *
+     * Bunpro refuses an item the deck already holds, in any of its units,
+     * with a 422 whose body names [ALREADY_IN_DECK_CODE] (verified live on
+     * 2026-12-04; the deck is left unchanged). That is the deck being as
+     * asked, not a failure, so it comes back as [DeckAdd.ALREADY_IN_DECK].
      */
     suspend fun addToDeck(
         token: String,
@@ -321,12 +326,29 @@ object BunproClient {
         id: Long,
         type: String = TYPE_VOCAB,
         why: ((String) -> Unit)? = null,
-    ): BunproResult<Unit> {
+    ): BunproResult<DeckAdd> {
         if (!isDeckCode(deckCode)) return notADeckCode(why)
         return send(
             "addToDeck", token, "POST", "decks/$deckCode/deck_contents",
             addToDeckBody(unitId, id, type), why,
-        ) { }
+            onError = { code, answer ->
+                DeckAdd.ALREADY_IN_DECK.takeIf { code == 422 && isAlreadyInDeck(answer) }
+            },
+        ) { DeckAdd.ADDED }
+    }
+
+    /** How [addToDeck] left the deck. */
+    enum class DeckAdd { ADDED, ALREADY_IN_DECK }
+
+    /** The error code Bunpro gives an item that is already in the deck:
+     *  `{"errors":[{"code":"DECK_CONTENT_ALREADY_IN_DECK","detail":…}]}`. */
+    internal const val ALREADY_IN_DECK_CODE = "DECK_CONTENT_ALREADY_IN_DECK"
+
+    private fun isAlreadyInDeck(answer: String): Boolean = try {
+        PtJson.lenient.decodeFromString<BunproErrors>(answer)
+            .errors.any { it.code == ALREADY_IN_DECK_CODE }
+    } catch (e: Exception) {
+        false
     }
 
     private fun notADeckCode(why: ((String) -> Unit)?): BunproResult<Nothing> {
@@ -375,6 +397,9 @@ object BunproClient {
      * answer, or what could not be read. [BunproResult.Failed] carries
      * nothing, and a deck add is three calls behind one message, so without
      * this a failure cannot be told apart from any other.
+     *
+     * [onError] may read a failed status (other than a rejected token) as an
+     * answer after all; null from it leaves the call failed.
      */
     private suspend fun <T : Any> send(
         what: String,
@@ -383,6 +408,7 @@ object BunproClient {
         path: String,
         body: String? = null,
         why: ((String) -> Unit)? = null,
+        onError: ((code: Int, answer: String) -> T?)? = null,
         parse: (String) -> T?,
     ): BunproResult<T> = withContext(Dispatchers.IO) {
         fun failed(reason: String): BunproResult<T> {
@@ -402,8 +428,11 @@ object BunproClient {
                         why?.invoke("HTTP ${resp.code}")
                         BunproResult.Unauthorized
                     }
-                    !resp.isSuccessful ->
-                        failed("HTTP ${resp.code} ${snippet(resp.body.string())}".trim())
+                    !resp.isSuccessful -> {
+                        val answer = resp.body.string()
+                        onError?.invoke(resp.code, answer)?.let { BunproResult.Ok(it) }
+                            ?: failed("HTTP ${resp.code} ${snippet(answer)}".trim())
+                    }
                     else -> {
                         val answer = resp.body.string()
                         val value = try {

@@ -105,11 +105,16 @@ object BunproDecks {
         val unitId = units.firstOrNull()
             ?: BunproClient.createUnit(token, deck.code, UNIT_TITLE, why).valueOrNull(prefs)
             ?: return AddResult.Failed("creating a unit: $reason")
-        BunproClient.addToDeck(token, deck.code, unitId, id, type, why).valueOrNull(prefs)
+        val added = BunproClient.addToDeck(token, deck.code, unitId, id, type, why).valueOrNull(prefs)
             ?: return AddResult.Failed("adding the item: $reason")
+        // Remembered either way: an item put there from Bunpro's site or
+        // another app is in the deck just the same, and is not sent again.
         prefs.bunproDeckContents = prefs.bunproDeckContents + contentKey(deck.code, type, id)
         remember(prefs, deck)
-        return AddResult.Added
+        return when (added) {
+            BunproClient.DeckAdd.ADDED -> AddResult.Added
+            BunproClient.DeckAdd.ALREADY_IN_DECK -> AddResult.AlreadyInDeck
+        }
     }
 
     private fun remember(prefs: Prefs, deck: BunproDeck) {

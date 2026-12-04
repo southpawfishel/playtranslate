@@ -160,7 +160,7 @@ class BunproClientAuthTest {
     fun `addToDeck posts one item into the unit`() = runBlocking {
         replyCode = 201
         val result = BunproClient.addToDeck(token, "5tylxy", 72298L, 791L)
-        assertTrue(result is BunproResult.Ok)
+        assertEquals(BunproResult.Ok(BunproClient.DeckAdd.ADDED), result)
         assertAuthed(seen.single(), "POST", "decks/5tylxy/deck_contents")
         assertEquals(
             """{"deck_unit_id":72298,"contentable_type":"Vocab","contentable_id":791}""",
@@ -176,6 +176,25 @@ class BunproClientAuthTest {
             assertEquals(BunproResult.Failed, BunproClient.addToDeck(token, bad, 1L, 2L))
         }
         assertTrue(seen.isEmpty())
+    }
+
+    /** Bunpro's own answer to a second add of 現在 to a deck holding it,
+     *  captured live on 2026-12-04. */
+    @Test
+    fun `an item the deck already holds is not a failed add`() = runBlocking {
+        replyCode = 422
+        replyBody =
+            """{"errors":[{"code":"DECK_CONTENT_ALREADY_IN_DECK","detail":"Content is already in this deck"}]}"""
+        assertEquals(
+            BunproResult.Ok(BunproClient.DeckAdd.ALREADY_IN_DECK),
+            BunproClient.addToDeck(token, "5tylxy", 72298L, 2960L),
+        )
+        // Any other refusal, and the same code on another status, stay failures.
+        replyBody = """{"errors":[{"code":"DECK_UNIT_NOT_FOUND","detail":"x"}]}"""
+        assertEquals(BunproResult.Failed, BunproClient.addToDeck(token, "5tylxy", 72298L, 2960L))
+        replyCode = 500
+        replyBody = """{"errors":[{"code":"DECK_CONTENT_ALREADY_IN_DECK"}]}"""
+        assertEquals(BunproResult.Failed, BunproClient.addToDeck(token, "5tylxy", 72298L, 2960L))
     }
 
     @Test
