@@ -26,7 +26,15 @@ object BunproDecks {
 
     private const val DECK_DESCRIPTION = "Words read with PlayTranslate."
 
-    enum class AddResult { ADDED, ALREADY_IN_DECK, FAILED }
+    sealed interface AddResult {
+        data object Added : AddResult
+        data object AlreadyInDeck : AddResult
+
+        /** [detail] names the call that failed and what Bunpro answered,
+         *  e.g. `adding the item: HTTP 422 {"error":…}`. An add is up to
+         *  three calls, and "it failed" alone cannot be acted on. */
+        data class Failed(val detail: String) : AddResult
+    }
 
     /** The key one deck item is remembered under in
      *  [Prefs.bunproDeckContents]. */
@@ -84,22 +92,24 @@ object BunproDecks {
         type: String = BunproClient.TYPE_VOCAB,
     ): AddResult {
         val prefs = Prefs(ctx.applicationContext)
-        if (!BunproLookup.isEnabled(prefs)) return AddResult.FAILED
+        if (!BunproLookup.isEnabled(prefs)) return AddResult.Failed("Bunpro is switched off")
         if (contains(prefs, deck, id, type)) {
             remember(prefs, deck)
-            return AddResult.ALREADY_IN_DECK
+            return AddResult.AlreadyInDeck
         }
         val token = prefs.bunproToken
-        val units = BunproClient.listUnits(token, deck.code).valueOrNull(prefs)
-            ?: return AddResult.FAILED
+        var reason = ""
+        val why: (String) -> Unit = { reason = it }
+        val units = BunproClient.listUnits(token, deck.code, why).valueOrNull(prefs)
+            ?: return AddResult.Failed("reading the deck: $reason")
         val unitId = units.firstOrNull()
-            ?: BunproClient.createUnit(token, deck.code, UNIT_TITLE).valueOrNull(prefs)
-            ?: return AddResult.FAILED
-        BunproClient.addToDeck(token, deck.code, unitId, id, type).valueOrNull(prefs)
-            ?: return AddResult.FAILED
+            ?: BunproClient.createUnit(token, deck.code, UNIT_TITLE, why).valueOrNull(prefs)
+            ?: return AddResult.Failed("creating a unit: $reason")
+        BunproClient.addToDeck(token, deck.code, unitId, id, type, why).valueOrNull(prefs)
+            ?: return AddResult.Failed("adding the item: $reason")
         prefs.bunproDeckContents = prefs.bunproDeckContents + contentKey(deck.code, type, id)
         remember(prefs, deck)
-        return AddResult.ADDED
+        return AddResult.Added
     }
 
     private fun remember(prefs: Prefs, deck: BunproDeck) {

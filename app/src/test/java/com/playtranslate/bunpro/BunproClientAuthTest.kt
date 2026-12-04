@@ -179,6 +179,31 @@ class BunproClientAuthTest {
     }
 
     @Test
+    fun `a failed deck call says what Bunpro answered`() = runBlocking {
+        var why = ""
+        replyCode = 422
+        replyBody = "{\"error\":\n  \"Unit is full\"}"
+        assertEquals(BunproResult.Failed, BunproClient.addToDeck(token, "5tylxy", 1L, 2L) { why = it })
+        assertEquals("""HTTP 422 {"error": "Unit is full"}""", why)
+
+        replyCode = 200
+        replyBody = """{"deck":{}}"""
+        assertEquals(BunproResult.Failed, BunproClient.listUnits(token, "5tylxy") { why = it })
+        assertEquals("""unexpected answer {"deck":{}}""", why)
+
+        replyBody = "<html>"
+        assertEquals(BunproResult.Failed, BunproClient.createUnit(token, "5tylxy", "u") { why = it })
+        assertTrue(why, why.startsWith("unreadable answer ("))
+
+        assertEquals(BunproResult.Failed, BunproClient.listUnits(token, "../x") { why = it })
+        assertEquals("not a deck code", why)
+
+        replyCode = 401
+        assertEquals(BunproResult.Unauthorized, BunproClient.listUnits(token, "5tylxy") { why = it })
+        assertEquals("HTTP 401", why)
+    }
+
+    @Test
     fun `a rejected token reads as rejected on the deck routes`() = runBlocking {
         replyCode = 401
         assertEquals(BunproResult.Unauthorized, BunproClient.listDecks(token))

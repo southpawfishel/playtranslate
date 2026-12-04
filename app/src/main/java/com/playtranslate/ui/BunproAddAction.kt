@@ -178,15 +178,17 @@ object BunproAddAction {
         vocabId: Long,
         onResult: (Boolean) -> Unit,
     ) {
-        val message = when (BunproDecks.add(ctx, deck, vocabId)) {
-            BunproDecks.AddResult.ADDED ->
+        val result = BunproDecks.add(ctx, deck, vocabId)
+        val message = when (result) {
+            BunproDecks.AddResult.Added ->
                 ctx.getString(R.string.word_bunpro_deck_added_fmt, deck.title)
-            BunproDecks.AddResult.ALREADY_IN_DECK ->
+            BunproDecks.AddResult.AlreadyInDeck ->
                 ctx.getString(R.string.word_bunpro_deck_already_fmt, deck.title)
-            BunproDecks.AddResult.FAILED ->
-                ctx.getString(R.string.word_bunpro_deck_add_failed)
+            is BunproDecks.AddResult.Failed ->
+                ctx.getString(R.string.word_bunpro_deck_add_failed_fmt, result.detail)
         }
-        toast(ctx, message)
+        // A failure names the call and Bunpro's answer, which takes reading.
+        toast(ctx, message, long = result is BunproDecks.AddResult.Failed)
         onResult(false)
     }
 
@@ -240,7 +242,9 @@ object BunproAddAction {
         onResult(ok)
     }
 
-    private fun toast(ctx: Context, message: String) {
-        Toast.makeText(ctx.applicationContext, message, Toast.LENGTH_SHORT).show()
+    private fun toast(ctx: Context, message: String, long: Boolean = false) {
+        Toast.makeText(
+            ctx.applicationContext, message, if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT,
+        ).show()
     }
 }

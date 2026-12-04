@@ -2050,7 +2050,7 @@
     <string name="word_bunpro_deck_create_fmt">New deck “<xliff:g id="deck" example="PlayTranslate">%1$s</xliff:g>”</string>
     <string name="word_bunpro_deck_added_fmt">Added to <xliff:g id="deck" example="Final Fantasy VII">%1$s</xliff:g></string>
     <string name="word_bunpro_deck_already_fmt">Already in <xliff:g id="deck" example="Final Fantasy VII">%1$s</xliff:g></string>
-    <string name="word_bunpro_deck_add_failed">Couldn\'t add to the deck — check your connection and API token</string>
+    <string name="word_bunpro_deck_add_failed_fmt">Couldn\'t add to the deck — %1$s</string>
     <string name="word_bunpro_decks_failed">Couldn\'t load your Bunpro decks — check your connection and API token</string>
     <string name="word_bunpro_deck_create_failed">Couldn\'t create the deck</string>
     <!-- Accessibility label; %1$s is the visible badge text. -->

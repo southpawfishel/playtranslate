@@ -67,6 +67,7 @@ object BunproClient {
      */
     private const val ADD_TO_REVIEWS_PATH = "reviews/update_via_action_type"
     private val JSON = "application/json".toMediaType()
+    private const val SNIPPET_CHARS = 120
 
     /**
      * Encoder for request bodies. Unlike [PtJson.lenient] (tuned for reading),
@@ -280,22 +281,31 @@ object BunproClient {
 
     /** Ids of [deckCode]'s units, in order. A deck's contents live in units,
      *  and a new deck has none. */
-    suspend fun listUnits(token: String, deckCode: String): BunproResult<List<Long>> {
-        if (!isDeckCode(deckCode)) return BunproResult.Failed
-        return send("listUnits", token, "GET", "decks/$deckCode/?include=units") { body ->
+    suspend fun listUnits(
+        token: String,
+        deckCode: String,
+        why: ((String) -> Unit)? = null,
+    ): BunproResult<List<Long>> {
+        if (!isDeckCode(deckCode)) return notADeckCode(why)
+        return send("listUnits", token, "GET", "decks/$deckCode/?include=units", why = why) { body ->
             PtJson.lenient.decodeFromString<BunproDeckUnitsResponse>(body)
                 .units?.data?.map { it.attributes.id }
         }
     }
 
     /** Adds a unit called [title] to [deckCode] and returns its id. */
-    suspend fun createUnit(token: String, deckCode: String, title: String): BunproResult<Long> {
-        if (!isDeckCode(deckCode)) return BunproResult.Failed
+    suspend fun createUnit(
+        token: String,
+        deckCode: String,
+        title: String,
+        why: ((String) -> Unit)? = null,
+    ): BunproResult<Long> {
+        if (!isDeckCode(deckCode)) return notADeckCode(why)
         val body = buildJsonObject {
             put("unit_title", title)
             put("unit_label", "")
         }.toString()
-        return send("createUnit", token, "POST", "decks/$deckCode/deck_units", body) {
+        return send("createUnit", token, "POST", "decks/$deckCode/deck_units", body, why) {
             PtJson.lenient.decodeFromString<BunproOne<BunproUnitAttributes>>(it).data.attributes.id
         }
     }
@@ -310,12 +320,18 @@ object BunproClient {
         unitId: Long,
         id: Long,
         type: String = TYPE_VOCAB,
+        why: ((String) -> Unit)? = null,
     ): BunproResult<Unit> {
-        if (!isDeckCode(deckCode)) return BunproResult.Failed
+        if (!isDeckCode(deckCode)) return notADeckCode(why)
         return send(
             "addToDeck", token, "POST", "decks/$deckCode/deck_contents",
-            addToDeckBody(unitId, id, type),
+            addToDeckBody(unitId, id, type), why,
         ) { }
+    }
+
+    private fun notADeckCode(why: ((String) -> Unit)?): BunproResult<Nothing> {
+        why?.invoke("not a deck code")
+        return BunproResult.Failed
     }
 
     /** A deck code goes into the request path, so only the shape Bunpro
@@ -353,6 +369,12 @@ object BunproClient {
      * One authed call, with the outcome mapping every route here shares:
      * 401/403 is the rejected token, any other failure (HTTP status, network,
      * a body [parse] can't read or returns null for) is [BunproResult.Failed].
+     *
+     * [why] is told, in a few words, what went wrong whenever the result is
+     * not [BunproResult.Ok]: the HTTP status with the start of Bunpro's
+     * answer, or what could not be read. [BunproResult.Failed] carries
+     * nothing, and a deck add is three calls behind one message, so without
+     * this a failure cannot be told apart from any other.
      */
     private suspend fun <T : Any> send(
         what: String,
@@ -360,9 +382,15 @@ object BunproClient {
         method: String,
         path: String,
         body: String? = null,
+        why: ((String) -> Unit)? = null,
         parse: (String) -> T?,
     ): BunproResult<T> = withContext(Dispatchers.IO) {
-        if (token.isBlank()) return@withContext BunproResult.Failed
+        fun failed(reason: String): BunproResult<T> {
+            Log.d(TAG, "$what: $reason")
+            why?.invoke(reason)
+            return BunproResult.Failed
+        }
+        if (token.isBlank()) return@withContext failed("no token")
         val req = authedRequest(token, path)
             .method(method, body?.toRequestBody(JSON))
             .build()
@@ -371,21 +399,31 @@ object BunproClient {
                 when {
                     resp.code == 401 || resp.code == 403 -> {
                         Log.d(TAG, "$what: token rejected (${resp.code})")
+                        why?.invoke("HTTP ${resp.code}")
                         BunproResult.Unauthorized
                     }
-                    !resp.isSuccessful -> {
-                        Log.d(TAG, "$what: HTTP ${resp.code}")
-                        BunproResult.Failed
+                    !resp.isSuccessful ->
+                        failed("HTTP ${resp.code} ${snippet(resp.body.string())}".trim())
+                    else -> {
+                        val answer = resp.body.string()
+                        val value = try {
+                            parse(answer)
+                        } catch (e: Exception) {
+                            return@use failed("unreadable answer (${e.message?.take(80)})")
+                        }
+                        value?.let { BunproResult.Ok(it) }
+                            ?: failed("unexpected answer ${snippet(answer)}".trim())
                     }
-                    else -> parse(resp.body.string())?.let { BunproResult.Ok(it) }
-                        ?: BunproResult.Failed
                 }
             }
         } catch (e: Exception) {
-            Log.d(TAG, "$what failed: ${e.message}")
-            BunproResult.Failed
+            failed("${e.javaClass.simpleName}: ${e.message}")
         }
     }
+
+    /** The start of a response body on one line, for a failure message. */
+    private fun snippet(body: String): String =
+        body.replace(Regex("\\s+"), " ").trim().take(SNIPPET_CHARS)
 
     /**
      * Encoded add-to-reviews body. Built as raw JSON rather than a
